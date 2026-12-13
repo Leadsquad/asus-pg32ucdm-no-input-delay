@@ -1,5 +1,7 @@
 # ASUS ROG Swift OLED PG32UCDM (`MCM112`) — 0ms No-Signal / Input-Select Firmware Patch
 
+![ASUS PG32UCDM DisplayPort NO SIGNAL popup](assets/no-signal-popup.jpg)
+
 Open-source binary patcher (pure Python 3, zero external dependencies) for the **ASUS ROG Swift OLED PG32UCDM** scalar firmware (**`MCM112`**, Realtek RX3081 MIPS16e).
 
 ## Why This Exists
