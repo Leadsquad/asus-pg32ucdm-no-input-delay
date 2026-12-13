@@ -1,7 +1,7 @@
 # =============================================================================
 # ASUS ROG Swift OLED PG32UCDM — MCM112 Hexdump Excerpts of Hook Sites & CRC-8
-# SHA-256 : b947c99c13f884091b63d6270f9f9f356494f7d7723fe04c732a2f8a6078227d
-# CRC-8   : stored=0x3E, hardware_computed=0x3E @ 0x1EFFFF
+# SHA-256 : 6f0836809f9b5ca6ad71482295d60babc9c236a7b7d6386cb9fb92a15fd00d24
+# CRC-8   : stored=0xE0, hardware_computed=0xE0 @ 0x1EFFFF
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -9,29 +9,29 @@
 # Stock: 368 bytes of unused 0xFF padding between boot vectors and main .text.
 # Patched: 6 MIPS16e O32-compliant helper routines (362 bytes).
 # -----------------------------------------------------------------------------
-0x86000700 (+0x000700): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000710 (+0x000710): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000720 (+0x000720): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000730 (+0x000730): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000740 (+0x000740): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000750 (+0x000750): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000760 (+0x000760): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000770 (+0x000770): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000780 (+0x000780): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000790 (+0x000790): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x860007a0 (+0x0007a0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x860007b0 (+0x0007b0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x860007c0 (+0x0007c0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x860007d0 (+0x0007d0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x860007e0 (+0x0007e0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x860007f0 (+0x0007f0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000800 (+0x000800): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000810 (+0x000810): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000820 (+0x000820): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000830 (+0x000830): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000840 (+0x000840): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000850 (+0x000850): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
-0x86000860 (+0x000860): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000700 (+0x000700): 42 a8 ff f7 10 6c 93 e2 03 5c 13 60 fd 63 05 62  |B....l...\.`.c.b|
+0x86000710 (+0x000710): 04 d1 23 67 0c 18 db 83 0b 6c 8c 18 dc 74 0c 6c  |..#g.....l...t.l|
+0x86000720 (+0x000720): 8c 18 dc 74 71 67 04 91 05 97 ff 65 03 63 42 a8  |...tqg.....e.cB.|
+0x86000730 (+0x000730): ff 6d 01 2b 20 e8 10 f6 24 6c 09 f5 07 4c 00 ec  |.m.+ ...$l...L..|
+0x86000740 (+0x000740): fd 63 05 62 04 d0 04 6c 8c 18 67 1b 34 2a 14 f0  |.c.b...l..g.4*..|
+0x86000750 (+0x000750): 30 68 a5 f4 48 a0 01 6b 6c ea 2d 2a c6 f0 44 a8  |0h..H..kl.-*..D.|
+0x86000760 (+0x000760): 80 4a a9 4a 1b 5a 27 61 00 6c 2c 18 25 0c 8c 18  |.J.J.Z'a.l,.%...|
+0x86000770 (+0x000770): c6 18 03 72 0a 61 c6 f0 40 a0 02 6b 6d ea c6 f0  |...r.a..@..km...|
+0x86000780 (+0x000780): 40 c0 02 6c 8c 18 cd 19 16 10 c6 f0 40 a0 03 6b  |@..l........@..k|
+0x86000790 (+0x000790): 6b eb 6c ea c6 f0 40 c0 0b 6c 8c 18 dc 74 0c 6c  |k.l...@..l...t.l|
+0x860007a0 (+0x0007a0): 8c 18 dc 74 0d 6c 8c 18 dc 74 0e 6c 8c 18 dc 74  |...t.l...t.l...t|
+0x860007b0 (+0x0007b0): 0c 6a c6 f0 46 c0 05 97 04 90 03 63 00 ef 00 65  |.j..F......c...e|
+0x860007c0 (+0x0007c0): 42 a8 09 2a fd 63 05 62 04 6c 8c 18 67 1b 08 22  |B..*.c.b.l..g.."|
+0x860007d0 (+0x0007d0): 05 97 ff 65 03 63 10 f6 21 6c f7 f4 05 4c 00 ec  |...e.c..!l...L..|
+0x860007e0 (+0x0007e0): 47 a0 06 72 06 60 08 72 04 60 09 72 02 60 0c 18  |G..r.`.r.`.r.`..|
+0x860007f0 (+0x0007f0): d0 01 01 6a 05 97 03 63 00 ef 00 65 14 f0 30 6a  |...j...c...e..0j|
+0x86000800 (+0x000800): c6 f0 44 aa 80 4a a8 4a 1a 5a 01 60 20 e8 10 f6  |..D..J.J.Z.` ...|
+0x86000810 (+0x000810): 32 6a 7a f3 01 4a 00 ea c6 f0 00 48 62 a8 80 4b  |2jz..J.....Hb..K|
+0x86000820 (+0x000820): a8 4b 1a 5b 12 60 46 a0 02 72 0d 60 03 72 0b 60  |.K.[.`F..r.`.r.`|
+0x86000830 (+0x000830): 06 72 09 60 07 72 07 60 08 72 05 60 0a 72 03 60  |.r.`.r.`.r.`.r.`|
+0x86000840 (+0x000840): 0b 72 01 60 20 e8 00 6a 46 c0 20 e8 42 a8 80 4a  |.r.` ..jF. .B..J|
+0x86000850 (+0x000850): a8 4a 1a 5a 05 60 10 f6 23 6a e7 f3 09 4a 00 ea  |.J.Z.`..#j...J..|
+0x86000860 (+0x000860): 10 f6 23 6a e7 f4 11 4a 00 ea ff ff ff ff ff ff  |..#j...J........|
 
 # -----------------------------------------------------------------------------
 # Region 2: UserInterfaceInstantKeyCheck (0x86033DD0..0x86033DE0)
@@ -39,7 +39,7 @@
 # Patched: Trampoline to Helper_InstantInputSelect — opens standalone Input Select
 # (ucOsdEventMsg = 12, usOsdState = 216) immediately whenever ActiveRegionCount == 0.
 # -----------------------------------------------------------------------------
-0x86033dd0 (+0x033dd0): fd 63 05 62 01 6c 8c 18 c8 1a 00 65 26 22 14 f0  |.c.b.l.....e&"..|
+0x86033dd0 (+0x033dd0): 10 f6 20 6c 40 f7 01 4c 00 ec 00 65 26 22 14 f0  |.. l@..L...e&"..|
 
 # -----------------------------------------------------------------------------
 # Region 3: OsdDispEventProc Entry (0x86043D58..0x86043D70)
@@ -47,7 +47,7 @@
 # Patched: Calls Helper_OsdEventFilter at 0x86043D64 to drop background events
 # {2, 3, 6, 7, 8, 10, 11} while Input Select (usOsdState 216..241) is open.
 # -----------------------------------------------------------------------------
-0x86043d58 (+0x043d58): fa 63 0b 62 0a d1 09 d0 14 f0 30 68 c6 f0 00 48  |.c.b......0h...H|
+0x86043d58 (+0x043d58): fa 63 0b 62 0a d1 09 d0 14 f0 30 68 0c 18 06 02  |.c.b......0h....|
 0x86043d68 (+0x043d68): 46 a0 16 72 a0 f3 17 60                          |F..r...`|
 
 # -----------------------------------------------------------------------------
@@ -57,14 +57,14 @@
 # Patched: Calls Helper_PopupKeyHook at 0x8604473A — on any button press, immediately
 # calls OsdDisableOsd(), cancels popup timers 11 & 12, and dispatches the key in the same tick.
 # -----------------------------------------------------------------------------
-0x86044736 (+0x044736): e0 f2 02 2a 42 a8 e0 f2 03 2b 14 f0 30 6c        |...*B....+..0l|
+0x86044736 (+0x044736): e0 f2 02 2a 0c 18 c0 01 00 65 14 f0 30 6c        |...*.....e..0l|
 
 # -----------------------------------------------------------------------------
 # Region 4b: RTDKeyMessageProc ModeState 2 Timer 5 Re-arm (0x860447E6..0x860447F0)
 # Stock: Unconditionally re-arms Timer 5 (NO SIGNAL banner trigger) during port scan.
 # Patched: Calls Helper_SafeNoSigTimer5 at 0x860447EA to skip Timer 5 while Input Select is open.
 # -----------------------------------------------------------------------------
-0x860447e6 (+0x0447e6): 05 6d 64 6c 8c 18 d8 74 00 65                    |.mdl...t.e|
+0x860447e6 (+0x0447e6): 05 6d 64 6c 0c 18 ff 01 00 65                    |.mdl.....e|
 
 # -----------------------------------------------------------------------------
 # Region 5: RTDKeyMessageProc ModeState 3 ('NO SIGNAL') Handler (0x86044A72..0x86044AA4)
@@ -72,9 +72,9 @@
 # Patched: Lowered threshold at 0x86044A78 from 217 -> 214 so Input Select stays open,
 # and hooked Timer 5 re-arm at 0x86044A9E via Helper_SafeNoSigTimer5.
 # -----------------------------------------------------------------------------
-0x86044a72 (+0x044a72): c6 f0 44 aa 6f 42 d9 5b 08 60 31 72 06 60 56 72  |..D.oB.[.`1r.`Vr|
+0x86044a72 (+0x044a72): c6 f0 44 aa 6f 42 d6 5b 08 60 31 72 06 60 56 72  |..D.oB.[.`1r.`Vr|
 0x86044a82 (+0x044a82): 04 60 5f 72 02 60 0c 18 db 83 01 6c 8c 18 c8 1a  |.`_r.`.....l....|
-0x86044a92 (+0x044a92): 00 65 df f6 0f 22 05 6d e0 f1 14 6c 8c 18 d8 74  |.e...".m...l...t|
+0x86044a92 (+0x044a92): 00 65 df f6 0f 22 05 6d e0 f1 14 6c 0c 18 ff 01  |.e...".m...l....|
 0x86044aa2 (+0x044aa2): 00 65                                            |.e|
 
 # -----------------------------------------------------------------------------
@@ -83,7 +83,7 @@
 # Patched: Calls Helper_KeyPreProcessHook (routes idle key press with 0 active video
 # straight to Helper_InstantInputSelect).
 # -----------------------------------------------------------------------------
-0x86044d5c (+0x044d5c): 41 c8 0c 18 39 2f 00 65 0b 2a                    |A...9/.e.*|
+0x86044d5c (+0x044d5c): 41 c8 0c 18 f0 01 00 65 0b 2a                    |A......e.*|
 
 # -----------------------------------------------------------------------------
 # Region 6b: OSD Menu Timeout Refresh & ModeState Guard (0x86044DF6..0x86044E24)
@@ -91,12 +91,12 @@
 # Patched: Calls Helper_RefreshMenuTimeout at 0x86044DFA, widens state range to 216..241,
 # and removes the ModeState == 4 restriction at 0x86044E18.
 # -----------------------------------------------------------------------------
-0x86044df6 (+0x044df6): 46 f1 80 a2 0c 18 3c cf 00 65 d2 17 42 a8 ff f7  |F.....<..e..B...|
-0x86044e06 (+0x044e06): 1f 6b 80 4a a6 4a 6c ea 17 5a ca 60 8c 18 47 14  |.k.J.Jl..Z.`..G.|
-0x86044e16 (+0x044e16): 04 72 c6 61 07 92 46 f1 80 a2 0c 18 fa ce        |.r.a..F.......|
+0x86044df6 (+0x044df6): 46 f1 80 a2 0c 18 13 02 00 65 d2 17 42 a8 ff f7  |F........e..B...|
+0x86044e06 (+0x044e06): 1f 6b 80 4a a8 4a 6c ea 1a 5a ca 60 8c 18 47 14  |.k.J.Jl..Z.`..G.|
+0x86044e16 (+0x044e16): 04 72 00 65 07 92 46 f1 80 a2 0c 18 fa ce        |.r.e..F.......|
 
 # -----------------------------------------------------------------------------
 # Firmware Version Header (0x00F800) & Hardware CRC-8 Byte (0x1EFFFF)
 # -----------------------------------------------------------------------------
 0x8600f800 (+0x00f800): 4d 43 4d 31 31 32 ff 50 47 33 32 55 43 44 4d ff  |MCM112.PG32UCDM.|
-0x861efff0 (+0x1efff0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 3e  |...............>|
+0x861efff0 (+0x1efff0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff e0  |................|
