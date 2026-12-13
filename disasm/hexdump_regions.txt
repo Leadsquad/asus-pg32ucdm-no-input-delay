@@ -1,0 +1,102 @@
+# =============================================================================
+# ASUS ROG Swift OLED PG32UCDM — MCM112 Hexdump Excerpts of Hook Sites & CRC-8
+# SHA-256 : b947c99c13f884091b63d6270f9f9f356494f7d7723fe04c732a2f8a6078227d
+# CRC-8   : stored=0x3E, hardware_computed=0x3E @ 0x1EFFFF
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Region 1: Executable .text Code Cave (0x86000700..0x86000870)
+# Stock: 368 bytes of unused 0xFF padding between boot vectors and main .text.
+# Patched: 6 MIPS16e O32-compliant helper routines (362 bytes).
+# -----------------------------------------------------------------------------
+0x86000700 (+0x000700): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000710 (+0x000710): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000720 (+0x000720): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000730 (+0x000730): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000740 (+0x000740): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000750 (+0x000750): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000760 (+0x000760): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000770 (+0x000770): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000780 (+0x000780): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000790 (+0x000790): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x860007a0 (+0x0007a0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x860007b0 (+0x0007b0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x860007c0 (+0x0007c0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x860007d0 (+0x0007d0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x860007e0 (+0x0007e0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x860007f0 (+0x0007f0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000800 (+0x000800): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000810 (+0x000810): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000820 (+0x000820): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000830 (+0x000830): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000840 (+0x000840): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000850 (+0x000850): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+0x86000860 (+0x000860): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff  |................|
+
+# -----------------------------------------------------------------------------
+# Region 2: UserInterfaceInstantKeyCheck (0x86033DD0..0x86033DE0)
+# Stock: Only wakes monitor when PowerStatus == 3 (_POWER_STATUS_SAVING).
+# Patched: Trampoline to Helper_InstantInputSelect — opens standalone Input Select
+# (ucOsdEventMsg = 12, usOsdState = 216) immediately whenever ActiveRegionCount == 0.
+# -----------------------------------------------------------------------------
+0x86033dd0 (+0x033dd0): fd 63 05 62 01 6c 8c 18 c8 1a 00 65 26 22 14 f0  |.c.b.l.....e&"..|
+
+# -----------------------------------------------------------------------------
+# Region 3: OsdDispEventProc Entry (0x86043D58..0x86043D70)
+# Stock: Processes background NO SIGNAL / power-saving OSD events unconditionally.
+# Patched: Calls Helper_OsdEventFilter at 0x86043D64 to drop background events
+# {2, 3, 6, 7, 8, 10, 11} while Input Select (usOsdState 216..241) is open.
+# -----------------------------------------------------------------------------
+0x86043d58 (+0x043d58): fa 63 0b 62 0a d1 09 d0 14 f0 30 68 c6 f0 00 48  |.c.b......0h...H|
+0x86043d68 (+0x043d68): 46 a0 16 72 a0 f3 17 60                          |F..r...`|
+
+# -----------------------------------------------------------------------------
+# Region 4a: RTDKeyMessageProc Popup Check (0x86044736..0x86044744)
+# Stock: Reads usOsdState; during 0xFFF0 ('DisplayPort' banner) or 0xFFF1
+# ('DisplayPort NO SIGNAL' 5s popup), button presses fail all menu checks and get dropped.
+# Patched: Calls Helper_PopupKeyHook at 0x8604473A — on any button press, immediately
+# calls OsdDisableOsd(), cancels popup timers 11 & 12, and dispatches the key in the same tick.
+# -----------------------------------------------------------------------------
+0x86044736 (+0x044736): e0 f2 02 2a 42 a8 e0 f2 03 2b 14 f0 30 6c        |...*B....+..0l|
+
+# -----------------------------------------------------------------------------
+# Region 4b: RTDKeyMessageProc ModeState 2 Timer 5 Re-arm (0x860447E6..0x860447F0)
+# Stock: Unconditionally re-arms Timer 5 (NO SIGNAL banner trigger) during port scan.
+# Patched: Calls Helper_SafeNoSigTimer5 at 0x860447EA to skip Timer 5 while Input Select is open.
+# -----------------------------------------------------------------------------
+0x860447e6 (+0x0447e6): 05 6d 64 6c 8c 18 d8 74 00 65                    |.mdl...t.e|
+
+# -----------------------------------------------------------------------------
+# Region 5: RTDKeyMessageProc ModeState 3 ('NO SIGNAL') Handler (0x86044A72..0x86044AA4)
+# Stock: sltiu v1, 217 treats usOsdState == 216 (Input Select root) as < 217 and resets OSD.
+# Patched: Lowered threshold at 0x86044A78 from 217 -> 214 so Input Select stays open,
+# and hooked Timer 5 re-arm at 0x86044A9E via Helper_SafeNoSigTimer5.
+# -----------------------------------------------------------------------------
+0x86044a72 (+0x044a72): c6 f0 44 aa 6f 42 d9 5b 08 60 31 72 06 60 56 72  |..D.oB.[.`1r.`Vr|
+0x86044a82 (+0x044a82): 04 60 5f 72 02 60 0c 18 db 83 01 6c 8c 18 c8 1a  |.`_r.`.....l....|
+0x86044a92 (+0x044a92): 00 65 df f6 0f 22 05 6d e0 f1 14 6c 8c 18 d8 74  |.e...".m...l...t|
+0x86044aa2 (+0x044aa2): 00 65                                            |.e|
+
+# -----------------------------------------------------------------------------
+# Region 6a: KeyPreProcess Hook Site (0x86044D5C..0x86044D66)
+# Stock: Calls KeyPreProcess (0x8600BCE4), which only opens Main OSD when video is active.
+# Patched: Calls Helper_KeyPreProcessHook (routes idle key press with 0 active video
+# straight to Helper_InstantInputSelect).
+# -----------------------------------------------------------------------------
+0x86044d5c (+0x044d5c): 41 c8 0c 18 39 2f 00 65 0b 2a                    |A...9/.e.*|
+
+# -----------------------------------------------------------------------------
+# Region 6b: OSD Menu Timeout Refresh & ModeState Guard (0x86044DF6..0x86044E24)
+# Stock: Blocks directional/enter keys for Input Select when ModeState != 4.
+# Patched: Calls Helper_RefreshMenuTimeout at 0x86044DFA, widens state range to 216..241,
+# and removes the ModeState == 4 restriction at 0x86044E18.
+# -----------------------------------------------------------------------------
+0x86044df6 (+0x044df6): 46 f1 80 a2 0c 18 3c cf 00 65 d2 17 42 a8 ff f7  |F.....<..e..B...|
+0x86044e06 (+0x044e06): 1f 6b 80 4a a6 4a 6c ea 17 5a ca 60 8c 18 47 14  |.k.J.Jl..Z.`..G.|
+0x86044e16 (+0x044e16): 04 72 c6 61 07 92 46 f1 80 a2 0c 18 fa ce        |.r.a..F.......|
+
+# -----------------------------------------------------------------------------
+# Firmware Version Header (0x00F800) & Hardware CRC-8 Byte (0x1EFFFF)
+# -----------------------------------------------------------------------------
+0x8600f800 (+0x00f800): 4d 43 4d 31 31 32 ff 50 47 33 32 55 43 44 4d ff  |MCM112.PG32UCDM.|
+0x861efff0 (+0x1efff0): ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 3e  |...............>|
