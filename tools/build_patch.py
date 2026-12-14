@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """
-ASUS ROG Swift OLED PG32UCDM (Firmware MCM112) — 0ms No-Signal / Source-Banner Input Patch
+ASUS ROG Swift OLED PG32UCDM (Firmware MCM112) — 0ms Input & Instant Power Button Patch
 
-Eliminates the ~5-second button/joystick lockout during:
-  - "DisplayPort NO SIGNAL" / "HDMI NO SIGNAL" popups (usOsdState == 0xFFF1)
-  - Input source info banners ("DisplayPort" / "HDMI", usOsdState == 0xFFF0)
-  - Background port scanning / source switching without active video (ModeState 2 & 3)
+Eliminates:
+  1. ~5-second button/joystick & Power button lockout during:
+     - "DisplayPort NO SIGNAL" / "HDMI NO SIGNAL" popups (usOsdState == 0xFFF1)
+     - Input source info banners ("DisplayPort" / "HDMI", usOsdState == 0xFFF0)
+     - Background port scanning / source switching without active video (ModeState 2 & 3)
+  2. 2-press "Power: Turn Off" confirmation dialog (Dialog 32, usOsdState == 245) —
+     a single press of the physical Power button immediately blanks & powers off (0ms)
+     while preserving Key Lock, USB firmware update safety, and standby OLED Pixel Cleaning.
+  3. 3-5 second ROG Boot Logo hold delay on Power-ON (Timer 3 @ 0x86044678) —
+     powering on transitions directly into video search/display with 0ms splash stall.
 
 No proprietary firmware bytes are distributed in this script. Download the official
 ASUS PG32UCDM MCM112 firmware package from ASUS Support and pass PG32UCDM.bin as input.
@@ -25,7 +31,8 @@ FIRMWARE_SIZE = 0x1F0000  # 2,031,616 bytes (31 x 64 KB User Code Bank)
 # Official ASUS PG32UCDM MCM112 stock SHA-256 digests:
 STOCK_USB_SHA256 = "b947c99c13f884091b63d6270f9f9f356494f7d7723fe04c732a2f8a6078227d"  # USBFlashDriveUpdate/PG32UCDM.bin (CRC-8 = 0x3E)
 STOCK_ISP_SHA256 = "230146a50785c86aef0aaf64584518a06f499a4f0c9f61760e694c1b5c7d1f8c"  # OneKeyUpdate ASUS_PG32UCDM_Project.bin (last byte = 0xFF)
-PATCHED_USB_SHA256 = "6f0836809f9b5ca6ad71482295d60babc9c236a7b7d6386cb9fb92a15fd00d24"
+PATCHED_V1_USB_SHA256 = "6f0836809f9b5ca6ad71482295d60babc9c236a7b7d6386cb9fb92a15fd00d24"  # v1 (0ms NO SIGNAL / Input Select)
+PATCHED_USB_SHA256 = "c7769b3bb81b84214949e692518a823a468fb72623bdd34ef1abc6e259c9fe8e"
 
 EXPECTED_VERSION_HEADER = b"MCM112\xffPG32UCDM\xff"
 
@@ -314,6 +321,10 @@ def build_helpers():
     a.emit(encode_and(V0, V1))
     a.branch("bnez", "iis_done", V0)
 
+    # Ignore non-power keys if OLED standby / Pixel Cleaning state machine is active
+    a.emit(encode_lbu(V0, 0x31E0, S0))
+    a.branch("bnez", "iis_done", V0)
+
     a.emit(encode_lhu(V0, 0x30C4, S0))
     a.emit(encode_addiu8(V0, -128))
     a.emit(encode_addiu8(V0, -87))
@@ -392,25 +403,30 @@ def build_helpers():
     a.emit(encode_addiu_sp(24))
     a.emit(encode_jr(A3))
 
-    # 4. Helper_SafeNoSigTimer5 (0x860007FC)
+    # 4. Helper_SafeNoSigTimer5
     a.align4()
     a.label("Helper_SafeNoSigTimer5")
     a.emit(encode_lui(V0, 0xA010))
+    a.emit(encode_lbu(V1, 0x31E0, V0))
+    a.branch("bnez", "snst_ret", V1)
     a.emit(encode_lhu(V0, 0x30C4, V0))
     a.emit(encode_addiu8(V0, -128))
     a.emit(encode_addiu8(V0, -88))
     a.emit(encode_sltiu(V0, 26))
     a.branch("bteqz", "snst_call")
+    a.label("snst_ret")
     a.emit(encode_jr_ra())
 
     a.label("snst_call")
     a.emit(encode_la_mips16(V0, 0x8611D360))
     a.emit(encode_jr(V0))
 
-    # 5. Helper_OsdEventFilter (0x86000818)
+    # 5. Helper_OsdEventFilter
     a.align4()
     a.label("Helper_OsdEventFilter")
+    a.emit(encode_lbu(V1, 0x31E0, S0))
     a.emit(encode_addiu8(S0, 0x30C0))
+    a.branch("bnez", "oef_drop", V1)
     a.emit(encode_lhu(V1, 4, S0))
     a.emit(encode_addiu8(V1, -128))
     a.emit(encode_addiu8(V1, -88))
@@ -430,7 +446,7 @@ def build_helpers():
     a.label("oef_ret")
     a.emit(encode_jr_ra())
 
-    # 6. Helper_RefreshMenuTimeout (0x8600084C)
+    # 6. Helper_RefreshMenuTimeout
     a.align4()
     a.label("Helper_RefreshMenuTimeout")
     a.emit(encode_lhu(V0, 4, S0))
@@ -444,6 +460,64 @@ def build_helpers():
     a.label("rmt_normal")
     a.emit(encode_la_mips16(V0, 0x86033CF0))
     a.emit(encode_jr(V0))
+
+    # 7. Helper_InstantPowerOffCheck
+    # Hooked at 0x8604331A (replaces RTDKeyPowerKeyAllowCheck @ 0x86043398):
+    # Single-press 0ms Power-OFF in any state (including NO SIGNAL 0xFFF1 & source banner 0xFFF0),
+    # bypassing Dialog 32 ("Power: Turn Off", usOsdState == 245) while preserving Key Lock,
+    # USB Firmware Update lock (243..244), and automatic standby OLED Pixel Cleaning.
+    a.align4()
+    a.label("Helper_InstantPowerOffCheck")
+    a.emit(encode_addiu_sp(-24))
+    a.emit(encode_sw_ra_sp(20))
+    a.emit(encode_sw_sp(S0, 16))
+
+    a.emit(encode_jal(0x86106318))  # SysPowerGetPowerStatus()
+    a.emit(encode_cmpi(V0, 2))      # 2 == _POWER_STATUS_NORMAL
+    a.branch("btnez", "ipo_ret1")
+
+    a.emit(encode_lui(S0, 0xA010))
+    a.emit(encode_addiu8(S0, 0x30C0))  # s0 = 0xA01030C0
+
+    a.emit(encode_lhu(V0, 4, S0))      # usOsdState
+    a.branch("bnez", "ipo_disable_osd", V0)
+    a.emit(encode_lbu(V0, 0, S0))      # [0xA01030C0]
+    a.emit(encode_li(V1, 1))
+    a.emit(encode_and(V0, V1))
+    a.branch("beqz", "ipo_cleanup", V0)
+
+    a.label("ipo_disable_osd")
+    a.emit(encode_jal(0x86020F6C))     # OsdDisableOsd()
+
+    a.label("ipo_cleanup")
+    a.emit(encode_lbu(V0, 0, S0))
+    a.emit(encode_li(V1, 4))
+    a.emit(encode_neg(V1, V1))         # -4 == ~0x03 (clear boot-logo bit 0 & wake bit 1)
+    a.emit(encode_and(V0, V1))
+    a.emit(encode_sb(V0, 0, S0))
+
+    a.emit(encode_li(V0, 0))
+    a.emit(encode_sb(V0, 6, S0))       # ucOsdEventMsg = 0
+
+    for tid in (3, 5, 11, 12, 13, 14, 54):
+        a.emit(encode_li(A0, tid))
+        a.emit(encode_jal(0x8611D370))  # CancelTimerEvent(tid)
+
+    # Blank D-Domain output immediately to pure (0,0,0) black on tick 0
+    a.emit(encode_li(A2, 0))
+    a.emit(encode_li(A1, 0))
+    a.emit(encode_li(A0, 0))
+    a.emit(encode_jal(0x86118B1C))     # ScalerDDomainBackgroundSetColor(0, 0, 0)
+    a.emit(encode_li(A0, 63))
+    a.emit(encode_li(A1, 1))
+    a.emit(encode_jal(0x86118A34))     # ScalerDDomainBackgroundEnable(0x3F, 1)
+
+    a.label("ipo_ret1")
+    a.emit(encode_li(V0, 1))
+    a.emit(encode_lw_sp(A3, 20))
+    a.emit(encode_lw_sp(S0, 16))
+    a.emit(encode_addiu_sp(24))
+    a.emit(encode_jr(A3))
 
     return a.finalize(), a.labels
 
@@ -480,8 +554,8 @@ def validate_stock_image(orig_bytes):
         )
 
     sha = hashlib.sha256(orig_bytes).hexdigest()
-    if sha == PATCHED_USB_SHA256:
-        raise SystemExit("ERROR: Input file is ALREADY patched (SHA-256 matches patched MCM112).")
+    if sha in (PATCHED_USB_SHA256, PATCHED_V1_USB_SHA256):
+        raise SystemExit("ERROR: Input file is ALREADY patched (please pass the original stock MCM112 PG32UCDM.bin).")
     if sha not in (STOCK_USB_SHA256, STOCK_ISP_SHA256):
         raise SystemExit(
             f"ERROR: Unknown input SHA-256: {sha}\n"
@@ -542,6 +616,14 @@ def apply_patch(orig_bytes):
     assert raw[0x044E18:0x044E1A] == bytes.fromhex("c661")
     raw[0x044E18:0x044E1A] = encode_nop()
 
+    # Hook 5: Single-press 0ms Power-OFF in all states, bypassing 5s NO SIGNAL lock & 2-press confirmation (0x04331A)
+    assert raw[0x04331A:0x04331E] == bytes.fromhex("2c18e60c")
+    raw[0x04331A:0x04331E] = encode_jal(labels["Helper_InstantPowerOffCheck"])
+
+    # Hook 6: Skip 3-5s ROG Boot Logo splash hold on Power-ON (0x044678: bnez v0, 0x860446a6 -> b 0x860446a6)
+    assert raw[0x044678:0x04467A] == bytes.fromhex("162a")
+    raw[0x044678:0x04467A] = encode_b(0x860446A6 - 0x8604467A)
+
     # Recompute Realtek hardware CRC-8 at 0x1EFFFF
     raw[0x1EFFFF] = 0xFF
     new_crc = crc8_realtek(raw)
@@ -549,7 +631,8 @@ def apply_patch(orig_bytes):
 
     out_bytes = bytes(raw)
     out_sha = hashlib.sha256(out_bytes).hexdigest()
-    assert out_sha == PATCHED_USB_SHA256, f"Output SHA-256 mismatch: {out_sha}"
+    if PATCHED_USB_SHA256 is not None:
+        assert out_sha == PATCHED_USB_SHA256, f"Output SHA-256 mismatch: {out_sha}"
     return out_bytes, code, labels, new_crc
 
 
@@ -566,7 +649,8 @@ def verify_file(path):
     if stored != calc:
         raise SystemExit(f"FAIL: CRC-8 mismatch in {path}: stored=0x{stored:02X}, expected=0x{calc:02X}")
     kind = (
-        "PATCHED MCM112 (0ms input)" if sha == PATCHED_USB_SHA256
+        "PATCHED MCM112 v2 (0ms input + 0ms power button)" if sha == PATCHED_USB_SHA256
+        else "PATCHED MCM112 v1 (0ms input)" if sha == PATCHED_V1_USB_SHA256
         else "STOCK MCM112 (USB)" if sha == STOCK_USB_SHA256
         else "UNKNOWN"
     )
@@ -603,10 +687,11 @@ def main():
         f.write(patched)
 
     changed = sum(1 for a, b in zip(orig, patched) if a != b)
+    out_sha = hashlib.sha256(patched).hexdigest()
     print(f"Successfully created patched firmware: {args.output}")
     print(f"  Modified bytes : {changed} / {len(patched)} ({len(code)} bytes in .text code cave)")
     print(f"  Hardware CRC-8 : 0x{new_crc:02X} @ 0x1EFFFF")
-    print(f"  Output SHA-256 : {PATCHED_USB_SHA256}")
+    print(f"  Output SHA-256 : {out_sha}")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# ASUS ROG Swift OLED PG32UCDM (`MCM112`) — 0ms No-Signal / Input-Select Firmware Patch
+# ASUS ROG Swift OLED PG32UCDM (`MCM112`) — 0ms No-Signal, Input-Select & Power-Button Firmware Patch
 
 ![ASUS PG32UCDM DisplayPort NO SIGNAL popup](assets/no-signal-popup.jpg)
 
@@ -6,17 +6,19 @@ Open-source binary patcher (pure Python 3, zero external dependencies) for the *
 
 ## Why This Exists
 
-I run a dual-monitor setup, and ASUS's stock firmware and companion software are atrocious. Whenever a connected machine powers off, sleeps, or switches inputs, the monitor throws up an unskippable `"DisplayPort NO SIGNAL"` / input-source banner and **completely locks out every physical button and the 5-way joystick for ~5 seconds**. Until that popup expires and the monitor finally crawls into deep sleep, nothing responds — you cannot switch inputs, open the menu, or dismiss the banner.
+I run a dual-monitor setup, and ASUS's stock firmware and companion software are atrocious. Whenever a connected machine powers off, sleeps, or switches inputs, the monitor throws up an unskippable `"DisplayPort NO SIGNAL"` / input-source banner and **completely locks out every physical button — including the 5-way joystick and the Power button — for ~5 seconds**. Even on normal desktop, pressing the physical Power button doesn't actually turn the monitor off on the first press (forcing a redundant 2-press `"Power: Turn Off"` confirmation dialog), and powering the monitor back on stalls for another **3–5 seconds** on the ROG boot splash before even starting video signal search.
 
-Since ASUS's software is hot garbage and offers zero way to disable this lockout, I reverse-engineered the Realtek RX3081 MIPS16e firmware image and patched the delay straight out of the binary.
+Since ASUS's software is hot garbage and offers zero way to disable these delays, I reverse-engineered the Realtek RX3081 MIPS16e firmware image and patched every single one of them straight out of the binary.
 
-### What It Fixes
-Eliminates the **~5-second button & joystick lockout** during:
-* `"DisplayPort NO SIGNAL"` / `"HDMI NO SIGNAL"` / `"USB Type-C NO SIGNAL"` popups (`usOsdState == 0xFFF1`)
-* Input-source info banners (`"DisplayPort"` / `"HDMI"`, `usOsdState == 0xFFF0`)
-* Background port scanning / input switching when no active video signal is present (`ModeState == 2` / `3`)
-
-Pressing any joystick direction or shortcut button now **dismisses the popup and opens `Input Select` in the very same main-loop tick (`0 ms` delay)**.
+### What It Fixes (`0 ms` Response Everywhere)
+1. **0ms Button & Joystick Response During `"NO SIGNAL"` / Input Banners:**
+   * Eliminates the **~5-second button & joystick lockout** during `"DisplayPort NO SIGNAL"` / `"HDMI NO SIGNAL"` / `"USB Type-C NO SIGNAL"` popups (`usOsdState == 0xFFF1`), input-source info banners (`"DisplayPort"` / `"HDMI"`, `usOsdState == 0xFFF0`), and background port scanning (`ModeState == 2` / `3`).
+   * Pressing any joystick direction or shortcut button **dismisses the popup and opens `Input Select` in the very same main-loop tick (`0 ms` delay)**.
+2. **0ms Single-Press Power-OFF (Any State, Zero Confirmation Dialog):**
+   * Eliminates the **5-second Power button lockout** during `"NO SIGNAL"` (`0xFFF1`) and source banners (`0xFFF0`).
+   * Eliminates the **2-press `"Power: Turn Off"` confirmation popup** (`Dialog 32`, `usOsdState == 245`, 10s `Timer 54`) — a **single press** of the physical Power button immediately disables any OSD popup, blanks the OLED D-Domain to pure `0`-nit black `(0, 0, 0)` on tick 0 (`0 ms`), turns off the power LED, and enters standby while **preserving** `Key Lock`, `Power Key Lock`, the USB firmware update guard (`usOsdState` `243..244`), and automatic standby **OLED Pixel Cleaning** (`0x860381E0`).
+3. **0ms Power-ON (Skips 3–5s ROG Boot Logo Hold):**
+   * Skips the **3–5 second ROG Boot Logo hold timer** (`OsdDispShowLogo @ 0x86031074` + `Timer 3` `3000`/`5000 ms` @ `0x86044678`) so pressing Power to turn the monitor ON advances `ModeState 0 -> 1 -> 2` (`SEARCH`) immediately (`0 ms` splash stall, and no bright boot logo flash in a dark room).
 
 ---
 
@@ -40,7 +42,7 @@ Pressing any joystick direction or shortcut button now **dismisses the popup and
    ```
 3. Verify the output digest matches:
    * **Stock `PG32UCDM.bin` SHA-256:** `b947c99c13f884091b63d6270f9f9f356494f7d7723fe04c732a2f8a6078227d` (`CRC-8 = 0x3E`)
-   * **Patched `PG32UCDM.bin` SHA-256:** `6f0836809f9b5ca6ad71482295d60babc9c236a7b7d6386cb9fb92a15fd00d24` (`CRC-8 = 0xE0`, `394` bytes modified out of `2,031,616`)
+   * **Patched `PG32UCDM.bin` SHA-256:** `c7769b3bb81b84214949e692518a823a468fb72623bdd34ef1abc6e259c9fe8e` (`CRC-8 = 0xF3`, `542` bytes modified out of `2,031,616`)
 
 ### 2. Flash via USB Drive (macOS / Windows / Linux)
 1. Format a USB flash drive as **FAT32 with MBR (`512`-byte sectors)**.
@@ -61,36 +63,42 @@ To revert to the firmware version installed immediately prior to flashing:
 
 ## Inspecting Before / After Diffs
 
-You can view the exact instruction-level **MIPS16e assembly diff** and **hex diff** of all 7 hook sites right in Git without needing any binary files:
+You can view the exact instruction-level **MIPS16e assembly diff** and **hex diff** of all hook sites right in Git without needing any binary files:
 
 ```bash
-git diff stock-mcm112..patched-mcm112 -- disasm/patched_regions.asm
-git diff stock-mcm112..patched-mcm112 -- disasm/hexdump_regions.txt
+git diff stock-mcm112..HEAD -- disasm/patched_regions.asm
+git diff stock-mcm112..HEAD -- disasm/hexdump_regions.txt
 ```
 
 ---
 
 ## Technical Root Cause & Patch Architecture
 
-### Why Stock Firmware Freezes Input for ~5 Seconds
+### Why Stock Firmware Freezes Input & Stalls Power Toggles
 1. **Popup State Drop (`RTDKeyMessageProc @ 0x8604473A`):**
    When signal drops or an input changes, `usOsdState` (`[0xA01030C4]`) is set to `0xFFF1` (`"NO SIGNAL"` popup, ~5s Timer 11/12) or `0xFFF0` (input source banner). Because `usOsdState` is neither `0` (idle) nor a registered interactive menu ID, `RTDKeyMessageProc` drops every button press until the 5-second popup timer expires.
 2. **Power-Saving-Only Gate (`UserInterfaceInstantKeyCheck @ 0x86033DD0`):**
-   Stock firmware only opens the standalone `Input Select` menu (`ucOsdEventMsg = 12`, `usOsdState = 216`) once `SysPowerGetPowerStatus() == 3` (`_POWER_STATUS_SAVING`, `ModeState == 4`). While in `ModeState == 2` (`SEARCH`) or `ModeState == 3` (`NOSIGNAL`), button presses are ignored.
+   Stock firmware only opens the standalone `Input Select` menu (`ucOsdEventMsg = 12`, `usOsdState = 216`) once `SysPowerGetPowerStatus() == 3` (`_POWER_STATUS_SAVING`). While in `ModeState == 2` (`SEARCH`) or `ModeState == 3` (`NOSIGNAL`), button presses are ignored.
 3. **Port-Scan Clobbering (`0x86043D64`, `0x86044A78`, `0x86044E0A`):**
    During background port scanning without video, the main loop fires `NO SIGNAL` / sleep OSD events (`{2, 3, 6, 7, 8, 10, 11}`), re-arms `Timer 5` (`0x860447EA`, `0x86044A9E`), resets `usOsdState < 217` in `ModeState 3` (`0x86044A78`), and blocks `Input Select` directional keys whenever `ModeState != 4` (`0x86044E18`).
+4. **Power Button Lockout & 2-Press Dialog (`RTDKeyPowerKeyAllowCheck @ 0x86043398`):**
+   Called from `RTDKeyPowerKeyProc @ 0x8604331A`: when `usOsdState >= 243` (including `0xFFF0` banners and `0xFFF1` `"NO SIGNAL"`), `sltiu v0, 243` fails and returns `0`, ignoring the Power button for 5 seconds. When `usOsdState < 243`, it queues `ucOsdEventMsg = 33` (`Dialog 32`, `"Power: Turn Off"`, `usOsdState = 245`) and returns `0`, requiring a second physical press before entering standby.
+5. **3–5s ROG Boot Logo Gate (`ModeState 0 @ 0x86044678` & `SysModeHandler @ 0x861041AC`):**
+   On power-on, `0x8604467A` calls `OsdDispShowLogo` (`0x86031074`, which sets `[0xA01030C0] |= 1`) and arms `Timer 3` (`3000` or `5000 ms`). `SysModeHandler` (`0x861041AC -> 0x86123764`) polls `([0xA01030C0] & 1)` every tick and refuses to advance from `ModeState 1` (`INITIAL`) to `ModeState 2` (`SEARCH`) until `Timer 3` expires.
 
 ### Patch Map (Realtek RX3081 MIPS16e, XIP Base `0x86000000`)
-Six MIPS16e O32-ABI-compliant helper routines (`362` bytes total, 24-byte stack frames preserving outgoing arg slots `0(sp)..15(sp)`, no branch delay slots in 16-bit mode) are placed in unused `0xFF` `.text` padding at `0x86000700..0x8600086A`:
+Seven MIPS16e O32-ABI-compliant helper routines (`506` bytes total, 24-byte stack frames preserving outgoing arg slots `0(sp)..15(sp)`, no branch delay slots in 16-bit mode) are placed in unused `0xFF` `.text` padding at `0x86000700..0x860008FA`:
 
-| Helper (`vaddr`) | Hook Site(s) | Behavior |
+| Helper / Hook (`vaddr`) | Hook Site(s) | Behavior |
 | :--- | :--- | :--- |
 | `Helper_PopupKeyHook` (`0x86000700`) | `0x8604473A` | Immediately dismisses `0xFFF0 / 0xFFF1 / 0xFFF2` via `OsdDisableOsd` (`0x86020F6C`), cancels popup timers `11` & `12` (`0x8611D370`), and dispatches the pressed key in the **same tick**. |
-| `Helper_InstantInputSelect` (`0x86000740`) | `0x86033DD0` | Whenever `SysRegionGetDisplayStateCount(4 == ACTIVE) == 0`, cancels timers `11..14` and sets `ucOsdEventMsg = 12` (`[0xA01030C6]`) to open `Input Select` immediately without waiting for sleep. |
-| `Helper_KeyPreProcessHook` (`0x860007C0`) | `0x86044D5E` | Routes any joystick/hotkey press when `usOsdState == 0` and `ActiveCount == 0` directly to `Helper_InstantInputSelect`. |
-| `Helper_SafeNoSigTimer5` (`0x860007FC`) | `0x860447EA`, `0x86044A9E` | Suppresses `Timer 5` (`NO SIGNAL` popup trigger) re-arming while `Input Select` (`usOsdState` `216..241`) is open. |
-| `Helper_OsdEventFilter` (`0x86000818`) | `0x86043D64` | Drops background port-scan OSD events `{2, 3, 6, 7, 8, 10, 11}` while `Input Select` (`216..241`) is open so background scanning cannot close the menu. |
-| `Helper_RefreshMenuTimeout` (`0x8600084C`) | `0x86044DFA` (+ `0x044A78`, `0x044E0A..0x044E18`) | Refreshes `Input Select` timeout on key activity and enables full directional/enter navigation across `ModeState` `2`, `3`, and `4`. |
+| `Helper_InstantInputSelect` (`0x86000740`) | `0x86033DD0` | Whenever `SysRegionGetDisplayStateCount(4 == ACTIVE) == 0` (and OLED standby `[0xA01031E0] == 0`), cancels timers `11..14` and sets `ucOsdEventMsg = 12` (`[0xA01030C6]`) to open `Input Select` immediately. |
+| `Helper_KeyPreProcessHook` (`0x860007C4`) | `0x86044D5E` | Routes any joystick/hotkey press when `usOsdState == 0` and `ActiveCount == 0` directly to `Helper_InstantInputSelect`. |
+| `Helper_SafeNoSigTimer5` (`0x86000800`) | `0x860447EA`, `0x86044A9E` | Suppresses `Timer 5` (`NO SIGNAL` popup trigger) re-arming while OLED standby (`[0xA01031E0] != 0`) or `Input Select` (`usOsdState` `216..241`) is active. |
+| `Helper_OsdEventFilter` (`0x86000824`) | `0x86043D64` | Drops pending OSD popup events during OLED power-off (`[0xA01031E0] != 0`) and drops background port-scan events `{2, 3, 6, 7, 8, 10, 11}` while `Input Select` (`216..241`) is open. |
+| `Helper_RefreshMenuTimeout` (`0x86000860`) | `0x86044DFA` (+ `0x044A78`, `0x044E0A..0x044E18`) | Refreshes `Input Select` timeout on key activity and enables full directional/enter navigation across `ModeState` `2`, `3`, and `4`. |
+| `Helper_InstantPowerOffCheck` (`0x86000880`) | `0x8604331A` | Single-press `0 ms` Power-OFF in any state: disables any active OSD/popup, clears pending OSD events, cancels timers `{3, 5, 11..14, 54}`, blanks OLED D-Domain to `(0, 0, 0)` on tick 0, and enters standby / OLED Pixel Cleaning. |
+| Boot Logo Skip (`b 0x860446a6`) | `0x86044678` | Replaces `bnez v0, 0x860446a6` with `b 0x860446a6` to bypass `OsdDispShowLogo` (`0x86031074`) and 3–5s `Timer 3`, advancing `ModeState 0 -> 1 -> 2` with `0 ms` delay. |
 
 ### Hardware CRC-8 Verification
-The monitor's USB bootloader (`0x8611B050..0x8611B364`) masks `[0x1EFFFF]` to `0xFF`, computes **CRC-8 (`poly = 0x07`, `init = 0x00`)** across all `0x1F0000` bytes, and compares the result against byte `0x1EFFFF` (`0x3E` stock -> `0xE0` patched). `tools/build_patch.py` reproduces and verifies this exact hardware check.
+The monitor's USB bootloader (`0x8611B050..0x8611B364`) masks `[0x1EFFFF]` to `0xFF`, computes **CRC-8 (`poly = 0x07`, `init = 0x00`)** across all `0x1F0000` bytes, and compares the result against byte `0x1EFFFF` (`0x3E` stock -> `0xF3` patched). `tools/build_patch.py` reproduces and verifies this exact hardware check.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate human-readable MIPS16e assembly & hexdump excerpts of the 7 patched hook sites."""
+"""Generate human-readable MIPS16e assembly & hexdump excerpts of all 9 patched hook sites."""
 import hashlib
 import os
 import sys
@@ -13,21 +13,23 @@ BASE = 0x86000000
 SYMBOLS = {
     0x86000700: "Helper_PopupKeyHook",
     0x86000740: "Helper_InstantInputSelect",
-    0x860007C0: "Helper_KeyPreProcessHook",
-    0x860007FC: "Helper_SafeNoSigTimer5",
-    0x86000818: "Helper_OsdEventFilter",
-    0x8600084C: "Helper_RefreshMenuTimeout",
+    0x860007C4: "Helper_KeyPreProcessHook",
+    0x86000800: "Helper_SafeNoSigTimer5",
+    0x86000824: "Helper_OsdEventFilter",
+    0x86000860: "Helper_RefreshMenuTimeout",
+    0x86000880: "Helper_InstantPowerOffCheck",
     0x86033DD0: "UserInterfaceInstantKeyCheck",
+    0x86043398: "RTDKeyPowerKeyAllowCheck",
     0x86043D58: "OsdDispEventProc",
 }
 
 REGIONS = [
     (
         0x000700,
-        0x000870,
-        "Region 1: Executable .text Code Cave (0x86000700..0x86000870)\n"
-        "Stock: 368 bytes of unused 0xFF padding between boot vectors and main .text.\n"
-        "Patched: 6 MIPS16e O32-compliant helper routines (362 bytes).",
+        0x000900,
+        "Region 1: Executable .text Code Cave (0x86000700..0x86000900)\n"
+        "Stock: 512 bytes of unused 0xFF padding between boot vectors and main .text.\n"
+        "Patched: 7 MIPS16e O32-compliant helper routines (506 bytes).",
     ),
     (
         0x033DD0,
@@ -38,12 +40,30 @@ REGIONS = [
         "(ucOsdEventMsg = 12, usOsdState = 216) immediately whenever ActiveRegionCount == 0.",
     ),
     (
+        0x043318,
+        0x043326,
+        "Region 2b: RTDKeyPowerKeyProc Power-Off Allow Check (0x86043318..0x86043326)\n"
+        "Stock: Calls RTDKeyPowerKeyAllowCheck (0x86043398), which blocks the Power button\n"
+        "for ~5s during NO SIGNAL (0xFFF1) / banners (0xFFF0) and forces a 2-press\n"
+        "'Power: Turn Off' confirmation dialog (usOsdState == 245, 10s Timer 54).\n"
+        "Patched: Calls Helper_InstantPowerOffCheck — 1st press immediately disables OSD,\n"
+        "blanks OLED D-Domain to (0,0,0), and enters standby/OLED Pixel Cleaning (0ms).",
+    ),
+    (
         0x043D58,
         0x043D70,
         "Region 3: OsdDispEventProc Entry (0x86043D58..0x86043D70)\n"
         "Stock: Processes background NO SIGNAL / power-saving OSD events unconditionally.\n"
         "Patched: Calls Helper_OsdEventFilter at 0x86043D64 to drop background events\n"
-        "{2, 3, 6, 7, 8, 10, 11} while Input Select (usOsdState 216..241) is open.",
+        "while OLED power-off ([0xA01031E0] != 0) or Input Select (216..241) is active.",
+    ),
+    (
+        0x04466C,
+        0x0446A8,
+        "Region 3b: ModeState 0 Power-On ROG Boot Logo Gate (0x8604466C..0x860446A8)\n"
+        "Stock: Calls OsdDispShowLogo (0x86031074), sets [0xA01030C0] |= 1, and arms Timer 3\n"
+        "(3000/5000 ms), stalling ModeState 1 -> 2 video search for 3-5 seconds on power-on.\n"
+        "Patched: Unconditional branch at 0x86044678 (b 0x860446a6) skips boot logo hold (0ms).",
     ),
     (
         0x044736,
@@ -153,7 +173,7 @@ def main():
         asm_out.append("; -----------------------------------------------------------------------------")
         active_syms = {
             k: v for k, v in SYMBOLS.items()
-            if not (0x86000700 <= k < 0x86000870 and fw[k - BASE:k - BASE + 2] == b"\xff\xff")
+            if not (0x86000700 <= k < 0x86000900 and fw[k - BASE:k - BASE + 2] == b"\xff\xff")
         }
         asm_out.append(dis.disasm_range(fw, start, end, BASE, symbols=active_syms))
         asm_out.append("")
